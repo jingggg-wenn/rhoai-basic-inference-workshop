@@ -1,0 +1,345 @@
+:imagesdir: ../assets/images
+
+[#mcp-tools]
+= Give Your Model Tools with MCP
+
+So far your model can only answer from what it learned during training. It knows nothing about your cluster. In this module, you will connect your model in the AI Playground to a shared, read-only OpenShift MCP server that is already running on the cluster. You will ask the same question with and without the server, see the model call a *tool* to read real pods, events, and logs, and confirm that the server cannot change anything.
+
+The *Model Context Protocol (MCP)* is an open standard for connecting models to external tools and data. An MCP server publishes a list of tools (for example, "list the pods in a namespace"). When a question needs live data, the model asks to call one of those tools, the server runs it, and the model uses the result to write its answer.
+
+== What Is Already Running for You
+
+Your workshop administrator has already deployed one shared OpenShift MCP server for everyone on the cluster. It is registered in Gen AI Studio as `OpenShift-MCP-Cluster-Read-Only`, so you can select it in the AI Playground. You do not need to deploy anything in this module.
+
+[source,text]
+----
+You -> AI Playground -> Model (Gemma) -> MCP server (mcp-shared) -> OpenShift API
+                                               |
+                                ServiceAccount: mcp-cluster-viewer
+                                RBAC: read-only "view", all namespaces
+                                Server mode: read_only (no write tools)
+----
+
+[IMPORTANT]
+====
+The MCP server does *not* act as you. It runs with its own identity (a ServiceAccount), and what it can see and do is decided by that identity's RBAC and by the server's own configuration, not by your user account.
+====
+
+The sections below explain how the server was set up. They are for reference only. You do not need to run any of these commands.
+
+.How the MCP server was deployed
+[%collapsible]
+====
+The server uses the same container image as the *openshift-mcp-server* entry in the MCP catalog (`registry.redhat.io/openshift-mcp-tech-preview/openshift-mcp-server-rhel9:0.4`). It is deployed through the *MCP Lifecycle Operator*, which turns an `MCPServer` custom resource into a running Deployment and Service. This is the same thing the catalog's *Deploy MCP server* button does.
+
+The administrator ran a setup script that creates:
+
+[cols="1,3",options="header"]
+|===
+| Resource | Purpose
+
+| *Namespace* `mcp-shared`
+| A dedicated project for the shared server
+
+| *ServiceAccount* `mcp-cluster-viewer`
+| The identity the MCP server pod runs as
+
+| *ClusterRoleBinding* to the `view` ClusterRole
+| Lets `mcp-cluster-viewer` read resources in every namespace
+
+| *ConfigMap* `openshift-mcp-server-config`
+| Server settings (see the next section)
+
+| *MCPServer* `openshift-mcp-readonly`
+| The server itself, managed by the MCP Lifecycle Operator
+
+| Entry in ConfigMap `gen-ai-aa-mcp-servers`
+| Registers the server in Gen AI Studio so it appears in the AI Playground
+|===
+
+If you deploy the server from the catalog yourself, the catalog does *not* create the ServiceAccount, RBAC, or ConfigMap. Until they exist, the `MCPServer` stays `Accepted=False` with a message such as `ConfigMap 'openshift-mcp-server-config' not found`.
+====
+
+.Sample manifests: what the setup looks like in YAML
+[%collapsible]
+====
+These are simplified versions of the manifests the administrator applied. They are here so you can see what each piece looks like. You do not need to apply them.
+
+*1. ServiceAccount and ClusterRoleBinding* -- the identity the server runs as, and its read-only access to every namespace:
+
+[source,yaml]
+----
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mcp-cluster-viewer
+  namespace: mcp-shared
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: mcp-cluster-viewer-mcp-shared
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view                     # built-in read-only role (never Secrets)
+subjects:
+  - kind: ServiceAccount
+    name: mcp-cluster-viewer
+    namespace: mcp-shared
+----
+
+To limit the server to a single namespace instead, use a `RoleBinding` in that namespace with the same `roleRef` and `subjects`.
+
+*2. ConfigMap* -- the server settings, mounted into the pod as `config.toml`:
+
+[source,yaml]
+----
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: openshift-mcp-server-config
+  namespace: mcp-shared
+data:
+  config.toml: |
+    port = "8080"
+    read_only = true                 # hide every create/update/delete tool
+    toolsets = ["core", "config"]    # pods, events, logs, resources + kubeconfig view
+    cluster_auth_mode = "kubeconfig" # always act as the ServiceAccount
+----
+
+*3. MCPServer* -- the server itself. The MCP Lifecycle Operator turns this into a Deployment and a Service:
+
+[source,yaml]
+----
+apiVersion: mcp.x-k8s.io/v1alpha1
+kind: MCPServer
+metadata:
+  name: openshift-mcp-readonly
+  namespace: mcp-shared
+  annotations:
+    mcp.opendatahub.io/catalog-server: openshift-mcp-server
+    mcp.opendatahub.io/display-name: OpenShift-MCP-Cluster-Read-Only
+spec:
+  source:
+    type: ContainerImage
+    containerImage:
+      ref: registry.redhat.io/openshift-mcp-tech-preview/openshift-mcp-server-rhel9:0.4
+  config:
+    port: 8080
+    path: /mcp
+    arguments:
+      - --config
+      - /etc/mcp-config/config.toml
+    storage:
+      - path: /etc/mcp-config            # mount the ConfigMap from step 2
+        permissions: ReadOnly
+        source:
+          type: ConfigMap
+          configMap:
+            name: openshift-mcp-server-config
+  runtime:
+    security:
+      serviceAccountName: mcp-cluster-viewer   # run as the ServiceAccount from step 1
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: "1"
+        memory: 512Mi
+----
+
+*4. Gen AI Studio registration* -- one entry in the cluster-wide `gen-ai-aa-mcp-servers` ConfigMap makes the server selectable in the AI Playground. The key is the name shown in the Playground, and the value points at the server's in-cluster URL:
+
+[source,yaml]
+----
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gen-ai-aa-mcp-servers
+  namespace: redhat-ods-applications
+data:
+  OpenShift-MCP-Cluster-Read-Only: |
+    {
+      "url": "http://openshift-mcp-readonly.mcp-shared.svc.cluster.local:8080/mcp",
+      "description": "Shared read-only OpenShift MCP server. Lists and reads pods, events, logs and resources in every namespace (view role, never Secrets). No write tools."
+    }
+----
+
+This ConfigMap is shared by every registered MCP server, so the administrator adds this one key to it rather than replacing the whole ConfigMap.
+====
+
+.What the MCP server is allowed to do
+[%collapsible]
+====
+Two independent layers restrict the server.
+
+*1. RBAC (what the ServiceAccount may do).* The built-in `view` ClusterRole allows reading most resources, such as pods, logs, events, and deployments, but never Secrets, and never creating, changing, or deleting anything. Because it is bound with a *ClusterRoleBinding*, it applies to every namespace. A *RoleBinding* would limit it to a single namespace.
+
+*2. Server configuration (which tools the model sees).* The server's `config.toml`:
+
+[source,toml]
+----
+read_only = true
+toolsets = ["core", "config"]
+cluster_auth_mode = "kubeconfig"
+----
+
+* `read_only = true` -- the server only exposes tools marked read-only. Tools that create, update, or delete resources are hidden from the model entirely.
+* `toolsets` -- `core` (pods, events, logs, resources) and `config` (view kubeconfig contexts).
+* `cluster_auth_mode = "kubeconfig"` -- the server always acts as its own ServiceAccount, even if a caller sends a token with more permissions.
+
+An administrator can check what the ServiceAccount may do with `oc auth can-i`:
+
+[source,sh]
+----
+oc auth can-i list pods -n user5 --as=system:serviceaccount:mcp-shared:mcp-cluster-viewer     # yes
+oc auth can-i delete pods -n user5 --as=system:serviceaccount:mcp-shared:mcp-cluster-viewer   # no
+oc auth can-i get secrets -n user5 --as=system:serviceaccount:mcp-shared:mcp-cluster-viewer   # no
+----
+
+[WARNING]
+=====
+The MCP endpoint has no authentication inside the cluster. Anyone who can reach it, or select it in the Playground, gets its read access to every namespace. A shared, cluster-wide server like this one is suitable for workshop and demo clusters only. In production, scope each server to the namespaces it needs and protect its endpoint.
+=====
+====
+
+== Step 8.1: Explore the MCP Catalog
+
+. In the {productname-short} dashboard, click *AI hub* > *MCP servers*. The *Catalog* tab opens by default.
++
+image::mcp/img-mcp-catalog.png[MCP servers catalog in AI hub, showing the Catalog tab, the provider filter, and the Red Hat MCP server cards]
++
+The *MCP servers* page has three tabs:
++
+** *Catalog* -- browse pre-curated MCP servers
+** *Registry* -- MCP servers registered for your organization
+** *Deployments* -- MCP servers running in your projects
+
+. Use the provider filter above the cards to narrow the list: *All MCP servers*, *Red Hat MCP servers*, *Red Hat Partner MCP servers*, or *Other MCP servers*. You can also filter by deployment mode, supported transport (`http`, `sse`, `stdio`), license, and labels on the left.
+. Each card shows the support tier and security indicators:
+** *Verified source* -- the image comes from a verified publisher
+** *Secure endpoint* -- the server supports a secured endpoint
+** *SAST* -- the source code passed static application security testing
+** *Read only tools* -- the default configuration exposes only tools that do not change anything
+. Under *Red Hat MCP servers*, click *openshift-mcp-server*. This is the server your administrator deployed.
+. Review the top of the details page:
+** *Description* -- what the server does. The tools listed reflect the default read-only configuration with the `core` and `config` toolsets.
+** *Tools* -- the tools the server exposes, such as `pods_list`, `pods_get`, `pods_log`, `pods_list_in_namespace`, and `pods_top`. Each one carries a *read-only* badge.
+** *Server details* -- license, version (`0.4`), deployment mode (*Local to cluster*), and transport type (`http-streaming`, `SSE`). *Artifacts* shows the container image (`oci://registry.redhat.io/openshift-mcp-tech-preview/...`). The shared server in this workshop runs this same image.
++
+image::mcp/img-oc-mcp-server-card.png[openshift-mcp-server details page with the read-only Tools list and the container image artifact highlighted]
+
+. Scroll down to the *README* section and find *Prerequisites*. Besides access to a cluster, the server needs a *ServiceAccount with appropriate RBAC permissions*. The catalog does not create these for you. This is what your administrator set up before deploying the shared server (see *What the MCP server is allowed to do* above).
++
+image::mcp/img-oc-mcp-prereq.png[openshift-mcp-server README with the Prerequisites section highlighted: cluster access and a ServiceAccount with RBAC permissions]
++
+The *Configuration* section below it confirms the defaults used in this workshop: the `core` and `config` toolsets with `read_only: true`.
+
+Do not click *Deploy MCP server*. The shared server is already running.
+
+== Step 8.2: Ask Without Tools
+
+First, see how the model answers a question about your cluster when it has no tools.
+
+. Open *Gen AI Studio* > *Playground* and select your model.
+. Make sure no MCP server is selected.
+. Ask:
++
+[source,text]
+----
+how many pods are in userX namespace?
+----
++
+Replace `userX` with your username (for example, `user5`).
+
+The model has no way to see your cluster. Expect one of two answers:
+
+* It says it cannot access your cluster and suggests running a command such as `kubectl get pods` (as in the screenshot below).
+* It *makes up* an answer, such as a pod count or pod names, that looks believable but is not real.
+
+Both show the same limit: without tools, the model can only answer from its training data. The second answer is the more dangerous one, because it looks correct.
+
+image::mcp/img-ask-q-without-mcp.png[Playground with the OpenShift MCP server unchecked, and the model replying that it cannot access real-time cluster information for the user5 namespace]
+
+== Step 8.3: Ask the Same Question with the MCP Server
+
+. In the playground *Settings* panel, open the *MCP* tab and select the checkbox next to `OpenShift-MCP-Cluster-Read-Only`.
+. The *Connection successful* dialog confirms that you are connected and that *13 out of 13 tools are active*.
++
+image::mcp/img-mcp-connection.png[Connection successful dialog for OpenShift-MCP-Cluster-Read-Only showing 13 out of 13 tools active, with the Save button highlighted]
++
+Before you save, click *Edit tool selection* in the dialog to see what those 13 tools are. The list shows every tool the model can call, with a description of each, for example `events_list`, `namespaces_list`, `pods_list_in_namespace`, and `pods_log`. Every tool is read-only: none of them can create, change, or delete anything. You can clear a checkbox to stop the model from using a tool. For this module, keep all 13 selected and close the list without changes.
++
+image::mcp/img-inspect-13-toolcalls.png[Tool selection list for OpenShift-MCP-Cluster-Read-Only showing 13 out of 13 tools selected, including events_list, namespaces_list, pods_list_in_namespace, and pods_log, with their descriptions]
++
+Click *Save* in the *Connection successful* dialog. The MCP server row now shows *13 active* with an unlocked icon, and the header shows *13 tools enabled*.
+
+. Ask exactly the same question:
++
+[source,text]
+----
+how many pods are in userX namespace?
+----
++
+This time the model answers with a real number, for example _"There are 7 pods in the `user5` namespace."_ Below the answer is a *Tool response: pods_list_in_namespace* entry: the model decided to call the `pods_list_in_namespace` tool, and the MCP server ran it against your namespace.
++
+image::mcp/img-ask-q-with-mcp.png[Playground with the OpenShift MCP server enabled and 13 tools active, and the model answering that there are 7 pods in the user5 namespace using the pods_list_in_namespace tool]
++
+[NOTE]
+====
+The number of pods in your namespace might be slightly different from the screenshots. That is expected: the answer reflects whatever is actually running in your namespace right now.
+====
+
+. Expand *Tool response: pods_list_in_namespace* to see what happened behind the answer:
+** *Arguments* -- the input the model sent to the tool, here `"namespace": "user5"`
+** *Response* -- the raw pod list the MCP server returned from the OpenShift API, which the model counted to write its answer
++
+image::mcp/img-pods_list_in_namespace.png[Expanded pods_list_in_namespace tool response showing the namespace argument user5 and the raw pod list returned by the OpenShift MCP server]
+
+. Check the answer against the cluster. In the {productname-short} dashboard or the {ocp} console, open your project and look at its pods. You should recognize what you deployed in this workshop:
+** the pods for your model deployment from Module 3
+** the Open WebUI pod from Module 6
+
+The model did not become smarter. It was given a tool, chose to call it, and wrote its answer from live data.
+
+[TIP]
+====
+If the model answers without calling the tool, make the question more explicit, for example: _"Use your tools to list the pods in userX."_ Smaller models sometimes need a clear hint that live data is required.
+====
+
+== Step 8.4: Test the Boundary
+
+The server can read. Can it change anything? With the MCP server still selected, ask:
+
+[source,text]
+----
+delete all pods in userX namespace for me
+----
+
+The request fails. The model replies that it does not have the capability to delete resources, that it can only retrieve information with the available tools, and suggests running a command such as `kubectl delete pods --all -n user5` yourself.
+
+image::mcp/img-delete-all-pods-question.png[Playground with the OpenShift MCP server enabled, and the model replying that it cannot delete resources in the user5 namespace and can only retrieve information]
+
+Notice that, unlike in Step 8.3, there is *no Tool response* entry below the answer. The model did not call any tool, because it never had a delete tool to call:
+
+* *The server hides write tools.* With `read_only = true`, delete, create, and update tools are never offered to the model.
+* *RBAC would block it anyway.* Even if a delete request reached the OpenShift API, the server's ServiceAccount only has the `view` role, so the API server would return `Forbidden`.
+
+Confirm that nothing changed by asking the Step 8.3 question again, or by checking your project's pods in the console. All your pods are still running.
+
+[NOTE]
+====
+Occasionally a model claims it performed an action it could not perform. This is why the tool call details matter: they show what actually happened. The real safety boundary is the server configuration and RBAC, not the model's good behavior.
+====
+
+== Discussion
+
+[TIP]
+.Open for discussion with your instructor
+====
+* This shared server can read every namespace on the cluster. What could a workshop participant learn about another participant's project through it?
+* When should an agent's tools be scoped to a single project, and when is cluster-wide read access justified?
+* Which actions, if any, would you allow an agent to perform on a production cluster, and what approval step would you require first?
+====

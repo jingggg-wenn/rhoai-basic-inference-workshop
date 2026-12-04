@@ -16,4 +16,5 @@
 * xref:kr/module-05-test-playground.adoc#test-playground-kr[5: AI Playground에서 테스트]
 * xref:kr/module-06-deploy-openwebui.adoc#deploy-openwebui-kr[6: Open WebUI 배포]
 * xref:kr/module-07-connect-model.adoc#connect-model-kr[7: Open WebUI에 모델 연결]
-* xref:kr/module-08-closing.adoc#closing-kr[마무리 및 참고 자료]
+* xref:kr/module-08-mcp-tools.adoc#mcp-tools-kr[8: MCP로 모델에 도구 제공]
+* xref:kr/module-09-closing.adoc#closing-kr[마무리 및 참고 자료]

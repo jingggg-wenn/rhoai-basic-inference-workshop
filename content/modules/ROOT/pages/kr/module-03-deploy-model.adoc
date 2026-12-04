@@ -107,7 +107,7 @@ image::model-deployment/img-model-deployment-form-3-2.png[토폴로지, Hardware
 --tool-call-parser=gemma4
 ----
 
-이 인수들은 vLLM에서 *도구 호출(tool calling)* 을 활성화하여, 모델이 모듈 8에서 배포하는 MCP 서버와 같은 외부 도구를 호출할 수 있도록 합니다:
+이 인수들은 vLLM에서 *도구 호출(tool calling)* 을 활성화하여, 모델이 xref:kr/module-08-mcp-tools.adoc#mcp-tools-kr[모듈 8]에서 사용하는 OpenShift MCP 서버와 같은 외부 도구를 호출할 수 있도록 합니다:
 
 * `--enable-auto-tool-choice` -- 모델이 도구 호출 시점을 스스로 결정할 수 있도록 합니다
 * `--tool-call-parser=gemma4` -- Gemma 4의 도구 호출 출력을 표준 OpenAI `tool_calls` 형식으로 변환합니다

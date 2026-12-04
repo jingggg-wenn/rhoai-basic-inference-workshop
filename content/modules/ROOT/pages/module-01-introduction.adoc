@@ -23,7 +23,7 @@ By the end of this workshop, you will be able to:
 * Test model inference and compare subscription tiers in the AI Playground
 * Deploy Open WebUI as a self-hosted chat interface
 * Connect Open WebUI to your model via the MaaS gateway and test chat-based inference
-* Deploy an MCP server from the MCP catalog, scope its permissions with a ServiceAccount and RBAC, and let your model call its tools
+* Connect your model to a read-only OpenShift MCP server and compare its answers with and without tool calling
 
 == Workshop Structure
 

@@ -107,7 +107,7 @@ Enter these custom runtime arguments:
 --tool-call-parser=gemma4
 ----
 
-These arguments enable *tool calling* in vLLM, which lets the model call external tools such as the MCP server you deploy in xref:module-08-mcp-tools.adoc#mcp-tools[Module 8]:
+These arguments enable *tool calling* in vLLM, which lets the model call external tools such as the OpenShift MCP server you use in xref:module-08-mcp-tools.adoc#mcp-tools[Module 8]:
 
 * `--enable-auto-tool-choice` -- lets the model decide on its own when to call a tool
 * `--tool-call-parser=gemma4` -- converts Gemma 4's tool-call output into the standard OpenAI `tool_calls` format
