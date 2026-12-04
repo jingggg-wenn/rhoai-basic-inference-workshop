@@ -80,7 +80,7 @@ Click *Next* to proceed.
 
 == Step 3.4: Wizard Step 4 -- Advanced Settings
 
-This step configures model availability and access.
+This step configures model availability, access, and the vLLM runtime arguments.
 
 [cols="1,2",options="header"]
 |===
@@ -94,16 +94,37 @@ This step configures model availability and access.
 
 | *Gateway*
 | Select `maas-default-gateway \| openshift-ingress`
+
+| *Add custom runtime arguments*
+| Check this box and enter the two arguments below, one per line
 |===
 
-Leave *Token authentication*, *Add custom runtime arguments*, and *Add custom runtime environment variables* unchecked for this exercise.
+Enter these custom runtime arguments:
+
+[source,text]
+----
+--enable-auto-tool-choice
+--tool-call-parser=gemma4
+----
+
+These arguments enable *tool calling* in vLLM, which lets the model call external tools such as the MCP server you deploy in xref:module-08-mcp-tools.adoc#mcp-tools[Module 8]:
+
+* `--enable-auto-tool-choice` -- lets the model decide on its own when to call a tool
+* `--tool-call-parser=gemma4` -- converts Gemma 4's tool-call output into the standard OpenAI `tool_calls` format
+
+Leave *Token authentication* and *Add custom runtime environment variables* unchecked for this exercise.
+
+[IMPORTANT]
+====
+Add the runtime arguments now, while you deploy. Without them, tool calling in Module 8 fails with `"auto" tool choice requires --enable-auto-tool-choice and --tool-call-parser to be set`. Changing the arguments on a running model later restarts it, and the new pod can get stuck in *Pending* if no spare GPU is available.
+====
 
 [TIP]
 ====
 If the {productname-short} console was already open when MaaS was configured on the cluster, the *Publish as MaaS* option may not appear. Refresh the browser page to resolve this.
 ====
 
-image::model-deployment/img-model-deployment-form-4.png[Advanced settings with AI asset endpoint and MaaS enabled]
+image::model-deployment/img-model-deployment-form-4.png[Advanced settings with Publish as MaaS, the MaaS gateway, and custom runtime arguments for tool calling]
 
 Click *Next* to proceed.
 
@@ -120,8 +141,9 @@ Review the configuration summary. Verify the key settings:
 * *AI asset endpoint:* No
 * *MaaS endpoint:* Yes
 * *Gateway:* maas-default-gateway | openshift-ingress
+* *Additional runtime arguments:* 2 -- `--enable-auto-tool-choice`, `--tool-call-parser=gemma4`
 
-image::model-deployment/img-model-deployment-form-5.png[Review page showing deployment summary]
+image::model-deployment/img-model-deployment-form-5.png[Review page showing deployment summary, including the two additional runtime arguments]
 
 Click *Deploy model* to start the deployment.
 

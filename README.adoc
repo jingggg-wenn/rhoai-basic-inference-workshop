@@ -51,5 +51,6 @@ Open http://localhost:8080 in your browser.
     module-05-test-playground.adoc     # Test with AI Playground
     module-06-deploy-openwebui.adoc    # Deploy Open WebUI
     module-07-connect-model.adoc       # Connect model to Open WebUI
-    module-08-closing.adoc             # Summary and resources
+    module-08-mcp-tools.adoc           # Give your model tools with MCP
+    module-09-closing.adoc             # Summary and resources
 ----

@@ -28,6 +28,9 @@ You have completed the hands-on portion of the Basic Inferencing workshop.
 
 | 7 - Connect Model
 | Connected model endpoints to Open WebUI using the MaaS API keys and tested chat-based inference
+
+| 8 - Give Your Model Tools with MCP
+| Deployed a read-only OpenShift MCP server from the MCP catalog, created its ServiceAccount and namespace-scoped RBAC, and let the model call its tools from the AI Playground
 |===
 
 == Continue to Part 2

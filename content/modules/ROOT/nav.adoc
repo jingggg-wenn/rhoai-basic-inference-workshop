@@ -5,7 +5,8 @@
 * xref:module-05-test-playground.adoc#test-playground[Module 5: Test with AI Playground]
 * xref:module-06-deploy-openwebui.adoc#deploy-openwebui[Module 6: Deploy Open WebUI]
 * xref:module-07-connect-model.adoc#connect-model[Module 7: Connect Model to Open WebUI]
-* xref:module-08-closing.adoc#closing[Closing and Resources]
+* xref:module-08-mcp-tools.adoc#mcp-tools[Module 8: Give Your Model Tools with MCP]
+* xref:module-09-closing.adoc#closing[Closing and Resources]
 
 .한국어 (Korean)
 * xref:kr/module-01-introduction.adoc#introduction-kr[1: 소개]
