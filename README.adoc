@@ -52,5 +52,6 @@ Open http://localhost:8080 in your browser.
     module-06-deploy-openwebui.adoc    # Deploy Open WebUI
     module-07-connect-model.adoc       # Connect model to Open WebUI
     module-08-mcp-tools.adoc           # Give your model tools with MCP
-    module-09-closing.adoc             # Summary and resources
+    module-09-openshift-lightspeed.adoc # OpenShift Lightspeed overview (read-only)
+    module-10-closing.adoc             # Summary and resources
 ----

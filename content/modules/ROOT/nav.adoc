@@ -6,7 +6,8 @@
 * xref:module-06-deploy-openwebui.adoc#deploy-openwebui[Module 6: Deploy Open WebUI]
 * xref:module-07-connect-model.adoc#connect-model[Module 7: Connect Model to Open WebUI]
 * xref:module-08-mcp-tools.adoc#mcp-tools[Module 8: Give Your Model Tools with MCP]
-* xref:module-09-closing.adoc#closing[Closing and Resources]
+* xref:module-09-openshift-lightspeed.adoc#openshift-lightspeed[Module 9: OpenShift Lightspeed]
+* xref:module-10-closing.adoc#closing[Closing and Resources]
 
 .한국어 (Korean)
 * xref:kr/module-01-introduction.adoc#introduction-kr[1: 소개]
@@ -17,4 +18,5 @@
 * xref:kr/module-06-deploy-openwebui.adoc#deploy-openwebui-kr[6: Open WebUI 배포]
 * xref:kr/module-07-connect-model.adoc#connect-model-kr[7: Open WebUI에 모델 연결]
 * xref:kr/module-08-mcp-tools.adoc#mcp-tools-kr[8: MCP로 모델에 도구 제공]
-* xref:kr/module-09-closing.adoc#closing-kr[마무리 및 참고 자료]
+* xref:kr/module-09-openshift-lightspeed.adoc#openshift-lightspeed-kr[9: OpenShift Lightspeed]
+* xref:kr/module-10-closing.adoc#closing-kr[마무리 및 참고 자료]

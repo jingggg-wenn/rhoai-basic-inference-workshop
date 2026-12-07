@@ -31,6 +31,9 @@ You have completed the hands-on portion of the Basic Inferencing workshop.
 
 | 8 - Give Your Model Tools with MCP
 | Explored the MCP catalog, compared model answers with and without tool calling, and confirmed that a read-only MCP server cannot change the cluster
+
+| 9 - OpenShift Lightspeed
+| Learned how OpenShift Lightspeed uses your own model to answer questions in the console, how it uses chat context, when it can take actions, and how to go further with MCP servers and your own AI harness
 |===
 
 == Continue to Part 2

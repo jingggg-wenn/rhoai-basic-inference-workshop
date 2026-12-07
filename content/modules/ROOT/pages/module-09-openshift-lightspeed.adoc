@@ -1,0 +1,313 @@
+:imagesdir: ../assets/images
+
+[#openshift-lightspeed]
+= OpenShift Lightspeed: An AI Assistant in the Console
+
+In Module 8, you gave your own model tools so that it could read live data from the cluster. *Red Hat OpenShift Lightspeed* packages the same idea as a product: a generative AI assistant built into the {ocp} web console. You ask questions in plain English and get answers based on the OpenShift documentation and on your cluster.
+
+[NOTE]
+.Read-only module
+====
+This module has no hands-on steps. Read through it to learn what OpenShift Lightspeed does and what is already enabled for you on this cluster. Your instructor may demo it live.
+====
+
+== What Is OpenShift Lightspeed?
+
+OpenShift Lightspeed is installed and managed by the *OpenShift Lightspeed Operator*. Once it is configured, a Lightspeed icon appears in the lower-right corner of every page in the {ocp} web console. Click it to open a chat panel.
+
+image::lightspeed-operator/img-lightspeed-operator-icon.png[OpenShift web console Overview page with the OpenShift Lightspeed icon highlighted in the lower-right corner]
+
+image::lightspeed-operator/img-ols-chat.png[Red Hat OpenShift Lightspeed chat panel with an Ask a question input field]
+
+It helps both developers and administrators to:
+
+* Get answers about OpenShift, grounded in the official {ocp} documentation
+* Troubleshoot workloads and alerts without leaving the console
+* Generate YAML and commands that they can review and apply
+
+== Bring Your Own Model
+
+Lightspeed does *not* include an LLM. An administrator must connect it to a model provider before it can answer anything. Supported providers include:
+
+[cols="1,2",options="header"]
+|===
+| Type | Providers
+
+| SaaS
+| OpenAI, Microsoft Azure OpenAI, IBM watsonx, Amazon Web Services Bedrock
+
+| Self-hosted
+| *{productname-long}* and Red Hat Enterprise Linux AI, both served by vLLM
+|===
+
+{productname-short} and RHEL AI both expose an *OpenAI-compatible API*, the same `/v1` endpoint you used in Modules 5 and 7. To Lightspeed, a model you serve yourself looks the same as a SaaS one.
+
+== What Is Already Enabled for You
+
+On this cluster, Lightspeed is connected to a *model served on {productname-short}* through vLLM. It calls the model's in-cluster `/v1` service endpoint directly, so the traffic never leaves the cluster and no external LLM service is involved.
+
+[source,text]
+----
+You -> OpenShift console (Lightspeed panel) -> Lightspeed service (openshift-lightspeed)
+                                                  |                    |
+                        OpenAI-compatible /v1 endpoint      Built-in OpenShift MCP server
+                          (in-cluster service)               (runs tools as you)
+                                                  |                    |
+                                Model served on OpenShift AI     OpenShift API
+----
+
+The cluster runs *OpenShift Lightspeed 2.0.1* on {ocp} 4.22 with the following setup:
+
+[cols="1,3",options="header"]
+|===
+| Feature | Setting on this cluster
+
+| *LLM provider*
+| A vLLM model on {productname-short} (provider type `rhoai_vllm`)
+
+| *Cluster tools*
+| Built-in OpenShift MCP server with read *and* write tools. Toolsets: core resources, config, Helm, metrics and traces, OpenShift Virtualization, and network observability. Secrets and RBAC resources are blocked.
+
+| *Tool approval*
+| Read-only tools run straight away. Tools that change the cluster show a *Review required* card and wait up to 10 minutes for your approval.
+
+| *Tool-result inspection*
+| On. Tool output is checked for prompt-injection attempts before the model uses it.
+
+| *Conversation history*
+| Stored in a PostgreSQL database inside the `openshift-lightspeed` namespace
+
+| *Documentation source*
+| A bundled offline copy of the Red Hat documentation, searched for each question
+
+| *Audit logging*
+| On
+
+| *Autonomous agents*
+| Not available. They need {ocp} 5.0.
+|===
+
+== How Lightspeed Is Installed
+
+Your administrator has already completed these steps. They are here for reference only. You do not need to run any of them.
+
+. In the {ocp} web console, go to *Ecosystem* > *Software Catalog*.
+. Search for `lightspeed` and select *OpenShift Lightspeed Operator* (provided by Red Hat). Do not choose the *OpenStack Lightspeed (Community)* entry.
++
+image::lightspeed-operator/img-operatorhub-lightspeed.png[Software Catalog filtered by lightspeed, with the Red Hat OpenShift Lightspeed Operator card highlighted and marked Installed]
++
+. Click *Install* and accept the defaults. The Operator is installed into the `openshift-lightspeed` namespace.
+. Create a *Secret* that holds the API token for the model endpoint.
+. Create the *OLSConfig* custom resource, which points Lightspeed at the model. The Operator then deploys the Lightspeed service, and the Lightspeed icon appears in the console.
+
+.Sample configuration for this cluster
+[%collapsible]
+====
+[cols="1,3",options="header"]
+|===
+| Resource | Purpose
+
+| *OpenShift Lightspeed Operator*
+| Installed from the Software Catalog; it deploys and manages the Lightspeed service
+
+| *Secret* `rhoai-api-keys` in `openshift-lightspeed`
+| Stores the API token Lightspeed uses to call the model (key name is always `apitoken`)
+
+| *OLSConfig* `cluster`
+| Points Lightspeed at the model endpoint and sets the default provider and model. The Operator fills in everything else, such as the built-in MCP server, tool approval, the conversation database, and audit logging, with defaults.
+|===
+
+[source,yaml]
+----
+apiVersion: v1
+kind: Secret
+metadata:
+  name: rhoai-api-keys
+  namespace: openshift-lightspeed
+type: Opaque
+stringData:
+  apitoken: <API token>
+---
+apiVersion: ols.openshift.io/v1alpha1
+kind: OLSConfig
+metadata:
+  name: cluster
+spec:
+  llm:
+    providers:
+      - name: red_hat_openshift_ai
+        type: rhoai_vllm                 # OpenAI-compatible vLLM on OpenShift AI
+        url: https://<model-name>-kserve-workload-svc.<namespace>.svc.cluster.local:8000/v1   # in-cluster endpoint, must end with /v1
+        credentialsSecretRef:
+          name: rhoai-api-keys
+        models:
+          - name: <model-name>
+  ols:
+    additionalCAConfigMapRef:
+      name: service-ca-bundle            # trust the cluster's internal service certificates
+    defaultProvider: red_hat_openshift_ai
+    defaultModel: <model-name>
+----
+
+Because the model runs on the same cluster, Lightspeed calls its internal service URL. The `service-ca-bundle` ConfigMap lets Lightspeed trust that service's TLS certificate. A model on another cluster or outside the cluster, such as one behind the MaaS gateway, would use its external `/v1` URL instead.
+====
+
+== Capabilities at a Glance
+
+[cols="1,3",options="header"]
+|===
+| Capability | What it does
+
+| *Ask in plain language*
+| Ask how to do something in OpenShift, for example _"How do I scale a deployment?"_ Answers come from the official documentation.
+
+| *Attach cluster context*
+| While viewing a resource such as a pod, deployment, or namespace, attach it to your question. Lightspeed reads its YAML, events, or logs and answers about _that_ object, for example _"Why is this pod crashing?"_
+
+| *Troubleshoot alerts*
+| From *Observe* > *Alerting*, attach an alert and ask _"What should I do about this alert?"_ to get likely causes and fixes.
+
+| *Query the live cluster*
+| Lightspeed has a built-in Kubernetes MCP server, enabled by default, so it can call tools to read live cluster state, for example _"Which pods in userX are not running?"_ This is the same tool-calling pattern you saw in Module 8. Administrators can connect additional MCP servers.
+
+| *Follow-up questions*
+| Lightspeed remembers the conversation, so you can refine an answer with _"Can you give me an example?"_
+
+| *Generate YAML and commands*
+| Ask for a manifest or `oc` command, then review it before you apply it.
+|===
+
+== How Chat Context Works
+
+Every answer is built from what Lightspeed sends to the model with your question. That context comes from four sources:
+
+[cols="1,3",options="header"]
+|===
+| Source | What it adds
+
+| *Conversation history*
+| Earlier questions and answers in the same chat, so follow-ups such as _"and in the other namespace?"_ make sense. Starting a new chat clears it.
+
+| *Attached context*
+| The resource or alert you attach: its YAML, events, or logs.
+
+| *Live cluster data*
+| Results of tool calls, such as a pod list for a namespace.
+
+| *Documentation*
+| Relevant passages from the official Red Hat documentation, retrieved for each question (RAG).
+|===
+
+Keep in mind:
+
+* *Be specific.* Name the namespace, resource, or product. _"Why is pod `my-app` in `user5` failing?"_ works better than _"Why is it broken?"_
+* *Start a new chat for a new topic.* Old history can steer answers in the wrong direction.
+* *Context is limited.* The model has a fixed context window (128k tokens by default in the `OLSConfig`). Very long chats or large attachments can push older details out. Lightspeed also caps how many tool-call rounds it makes for one question (5 on this cluster), so very broad questions may get a partial answer.
+* *Lightspeed sees only what you can see.* Cluster tools run with your own Kubernetes permissions, so you cannot use Lightspeed to read a namespace you have no access to.
+
+== Can Lightspeed Take Actions?
+
+It depends on how Lightspeed is set up. Out of the box it is an *assistant*: it reads, explains, and suggests, and you decide what to apply.
+
+[cols="1,3",options="header"]
+|===
+| Setup | What Lightspeed can do
+
+| *Default*
+| Answers questions, reads cluster state through read-only tools, and generates YAML and `oc` commands for _you_ to review and run.
+
+| *Write tools enabled*
+| From version 2.0.1, Lightspeed can use tools that change cluster state through the built-in OpenShift MCP server. Every action runs with the *requesting user's* Kubernetes permissions. Administrators control approval with `toolsApprovalConfig` in the `OLSConfig`. By default, tools that the MCP server marks as read-only run straight away, and every other tool needs approval. *This is how this cluster is set up.*
+
+| *Autonomous agents* (Technology Preview, {ocp} 5.0)
+| An agent diagnoses cluster alerts and proposes one-click fixes. A human must approve every remediation.
+|===
+
+Whichever setup is used, three controls apply:
+
+* *RBAC.* Lightspeed can never do more than the user who asked.
+* *Human approval.* Write actions can require an explicit approval step.
+* *Audit logging.* It is on by default and records who asked what, what the AI proposed, who approved it, and what ran.
+
+=== Example: Deleting Pods with Review Required
+
+On this cluster, write tools are enabled, and every change needs your approval. If you do not respond within 10 minutes, the request expires. In the example below, a user viewing the *Pods* page of the `user2` project asks:
+
+[source,text]
+----
+delete the 2 pods which are in init:containerstatusunknown in user2 project
+----
+
+image::lightspeed-operator/img-deletion-review.png[Lightspeed chat next to the Pods page of project user2. The user asks to delete two pods in Init:ContainerStatusUnknown state, Lightspeed names both pods, and a Review required card with Reject and Approve buttons appears]
+
+The screenshot shows two things:
+
+* *Context.* The user never typed the pod names. Lightspeed replies _"Based on the previous context"_ and lists both pods by name itself. It used the earlier conversation and live cluster data to work out which pods were meant.
+* *Review before execution.* Lightspeed does not delete anything straight away. A *Review required* card describes the tool it wants to run (_Delete a Kubernetes Pod in the current or provided namespace_). Click *View action details* to see the exact arguments. Nothing changes until you click *Approve*. Click *Reject* to cancel.
+
+Even after approval, the delete runs with *your* permissions. If you are not allowed to delete pods in that namespace, the request fails.
+
+== Going Further: Build Your Own AI Harness with MCP
+
+Lightspeed is a ready-made assistant with a fixed design. To build something more advanced, you can combine the pieces from this workshop: your own model on {productname-short}, MCP servers, and your own agent logic, or _harness_.
+
+The MCP catalog in *AI hub* > *MCP servers* (Module 8) lists servers you can deploy and connect to your model. For example, the *Red Hat Lightspeed MCP server* (`insights-mcp-server`) connects agents to Red Hat Insights. It offers toolsets for advisor recommendations, inventory, vulnerabilities (CVEs), image building, RHEL lifecycle planning, and more. Its tools are read-only by default.
+
+image::lightspeed-operator/img-insights-mcp-server-card.png[MCP servers catalog in AI hub with the insights-mcp-server card highlighted under Red Hat MCP servers]
+
+image::lightspeed-operator/img-insights-toolcalls.png[insights-mcp-server details page in the MCP catalog showing its read-only tools, such as get_blueprints and get_composes]
+
+Like the OpenShift MCP server in Module 8, it has prerequisites that the catalog does not create for you. It needs a service account from console.redhat.com, stored in a Kubernetes Secret named `insights-credentials`.
+
+image::lightspeed-operator/img-insights-prereqs.png[Red Hat Lightspeed MCP Server README showing its toolsets, security model, and prerequisites: console.redhat.com service account credentials and an insights-credentials Secret]
+
+With your own harness, you control what goes around the model. For example:
+
+* *Memory across conversations.* Store and recall earlier sessions, so the agent keeps track of a long investigation instead of starting fresh each time.
+* *Internal knowledge.* Connect the agent to your own runbooks, architecture documents, and admin procedures. Every enterprise sets up and runs its clusters differently from a standard OpenShift installation. Grounding answers in _your_ setup makes them much more accurate.
+* *Multiple tool sources.* Combine OpenShift, Insights, ticketing, and monitoring MCP servers in one agent.
+* *Your own guardrails.* Decide which tools are allowed, which ones need approval, and what gets logged.
+
+[NOTE]
+====
+Lightspeed itself also supports lighter customization. Administrators can add your own documents as an extra knowledge source (bring your own knowledge) and set a custom system prompt in the `OLSConfig`. A custom harness is the next step when you need full control over memory, tools, and workflow.
+====
+
+== How This Connects to What You Built
+
+[cols="1,2,2",options="header"]
+|===
+| Concept | In this workshop | In OpenShift Lightspeed
+
+| Model serving
+| You deployed the model on {productname-short} (Module 3)
+| Lightspeed uses a model served the same way as its LLM provider
+
+| Model endpoint and access
+| OpenAI-compatible `/v1` endpoint through the MaaS gateway, with API keys (Modules 4 and 7)
+| The same OpenAI-compatible `/v1` API, called on the model's in-cluster endpoint with an API token stored in a Secret
+
+| Tools and cluster context
+| MCP server in the AI Playground (Module 8)
+| Attached resources, the built-in Kubernetes MCP server, and optional extra MCP servers
+|===
+
+== Data, Privacy, and Security
+
+* *Your data goes to your LLM.* Lightspeed adds cluster details to your question and sends them to the configured model. Because this cluster uses a self-hosted model, the LLM calls never leave your infrastructure. Lightspeed sends prompts straight to the model endpoint, with no Red Hat proxy in between.
+* *Redaction.* Messages pass through a redaction layer before they reach the LLM, but filtering is limited. Do not enter secrets or personal information.
+* *Access control.* Users need the `ols-user` cluster role to use Lightspeed.
+* *Sensitive resources are blocked.* The built-in OpenShift MCP server cannot read Secrets or RBAC resources, so secret data never reaches the model through its tools.
+* *Telemetry.* If cluster telemetry is on, chats and feedback are sent to Red Hat. Administrators can turn off transcript and feedback collection in the `OLSConfig`.
+
+[WARNING]
+====
+Answers are generated by AI. Always review commands and YAML before you apply them to a cluster.
+====
+
+== Learn More
+
+* https://docs.redhat.com/en/documentation/red_hat_openshift_lightspeed/2.0/html/about/ols-about-openshift-lightspeed[About OpenShift Lightspeed,window=_blank]
+* https://docs.redhat.com/en/documentation/red_hat_openshift_lightspeed/2.0/html/configure/ols-configuring-openshift-lightspeed[Configuring and deploying OpenShift Lightspeed,window=_blank]
+* https://docs.redhat.com/en/documentation/red_hat_openshift_lightspeed/2.0/html/operate/ols-using-openshift-lightspeed[Using OpenShift Lightspeed,window=_blank]
+* https://docs.redhat.com/en/documentation/red_hat_openshift_lightspeed/2.0/html/release_notes/ols-release-notes[OpenShift Lightspeed release notes,window=_blank]

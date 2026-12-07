@@ -24,6 +24,7 @@ By the end of this workshop, you will be able to:
 * Deploy Open WebUI as a self-hosted chat interface
 * Connect Open WebUI to your model via the MaaS gateway and test chat-based inference
 * Connect your model to a read-only OpenShift MCP server and compare its answers with and without tool calling
+* Understand how OpenShift Lightspeed brings an AI assistant, powered by your own model, into the OpenShift console
 
 == Workshop Structure
 
@@ -64,6 +65,10 @@ By the end of this workshop, you will be able to:
 | Hands-on
 
 | 9
+| OpenShift Lightspeed: An AI Assistant in the Console
+| Read-only
+
+| 10
 | Closing and Resources
 | Summary
 |===
