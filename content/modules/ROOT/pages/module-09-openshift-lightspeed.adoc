@@ -11,9 +11,74 @@ In Module 8, you gave your own model tools so that it could read live data from 
 This module has no hands-on steps. Read through it to learn what OpenShift Lightspeed does and what is already enabled for you on this cluster. Your instructor may demo it live.
 ====
 
+== How Lightspeed Is Installed
+
+Your administrator has already completed these steps. They are here for reference only. You do not need to run any of them.
+
+. In the {ocp} web console, go to *Ecosystem* > *Software Catalog*.
+. Search for `lightspeed` and select *OpenShift Lightspeed Operator* (provided by Red Hat). Do not choose the *OpenStack Lightspeed (Community)* entry.
++
+image::lightspeed-operator/img-operatorhub-lightspeed.png[Software Catalog filtered by lightspeed, with the Red Hat OpenShift Lightspeed Operator card highlighted and marked Installed]
++
+. Click *Install* and accept the defaults. The Operator is installed into the `openshift-lightspeed` namespace.
+. Create a *Secret* that holds the API token for the model endpoint.
+. Create the *OLSConfig* custom resource, which points Lightspeed at the model. The Operator then deploys the Lightspeed service, and the Lightspeed icon appears in the console.
+
+.Sample configuration for this cluster
+[%collapsible]
+====
+[cols="1,3",options="header"]
+|===
+| Resource | Purpose
+
+| *OpenShift Lightspeed Operator*
+| Installed from the Software Catalog; it deploys and manages the Lightspeed service
+
+| *Secret* `rhoai-api-keys` in `openshift-lightspeed`
+| Stores the API token Lightspeed uses to call the model (key name is always `apitoken`)
+
+| *OLSConfig* `cluster`
+| Points Lightspeed at the model endpoint and sets the default provider and model. The Operator fills in everything else, such as the built-in MCP server, tool approval, the conversation database, and audit logging, with defaults.
+|===
+
+[source,yaml]
+----
+apiVersion: v1
+kind: Secret
+metadata:
+  name: rhoai-api-keys
+  namespace: openshift-lightspeed
+type: Opaque
+stringData:
+  apitoken: <API token>
+---
+apiVersion: ols.openshift.io/v1alpha1
+kind: OLSConfig
+metadata:
+  name: cluster
+spec:
+  llm:
+    providers:
+      - name: red_hat_openshift_ai
+        type: rhoai_vllm                 # OpenAI-compatible vLLM on OpenShift AI
+        url: https://<model-name>-kserve-workload-svc.<namespace>.svc.cluster.local:8000/v1   # in-cluster endpoint, must end with /v1
+        credentialsSecretRef:
+          name: rhoai-api-keys
+        models:
+          - name: <model-name>
+  ols:
+    additionalCAConfigMapRef:
+      name: service-ca-bundle            # trust the cluster's internal service certificates
+    defaultProvider: red_hat_openshift_ai
+    defaultModel: <model-name>
+----
+
+Because the model runs on the same cluster, Lightspeed calls its internal service URL. The `service-ca-bundle` ConfigMap lets Lightspeed trust that service's TLS certificate. A model on another cluster or outside the cluster, such as one behind the MaaS gateway, would use its external `/v1` URL instead.
+====
+
 == What Is OpenShift Lightspeed?
 
-OpenShift Lightspeed is installed and managed by the *OpenShift Lightspeed Operator*. Once it is configured, a Lightspeed icon appears in the lower-right corner of every page in the {ocp} web console. Click it to open a chat panel.
+OpenShift Lightspeed is an AI assistant that the *OpenShift Lightspeed Operator* deploys and manages. Once the installation above is complete, a Lightspeed icon appears in the lower-right corner of every page in the {ocp} web console. Click it to open a chat panel.
 
 image::lightspeed-operator/img-lightspeed-operator-icon.png[OpenShift web console Overview page with the OpenShift Lightspeed icon highlighted in the lower-right corner]
 
@@ -86,71 +151,6 @@ The cluster runs *OpenShift Lightspeed 2.0.1* on {ocp} 4.22 with the following s
 | *Autonomous agents*
 | Not available. They need {ocp} 5.0.
 |===
-
-== How Lightspeed Is Installed
-
-Your administrator has already completed these steps. They are here for reference only. You do not need to run any of them.
-
-. In the {ocp} web console, go to *Ecosystem* > *Software Catalog*.
-. Search for `lightspeed` and select *OpenShift Lightspeed Operator* (provided by Red Hat). Do not choose the *OpenStack Lightspeed (Community)* entry.
-+
-image::lightspeed-operator/img-operatorhub-lightspeed.png[Software Catalog filtered by lightspeed, with the Red Hat OpenShift Lightspeed Operator card highlighted and marked Installed]
-+
-. Click *Install* and accept the defaults. The Operator is installed into the `openshift-lightspeed` namespace.
-. Create a *Secret* that holds the API token for the model endpoint.
-. Create the *OLSConfig* custom resource, which points Lightspeed at the model. The Operator then deploys the Lightspeed service, and the Lightspeed icon appears in the console.
-
-.Sample configuration for this cluster
-[%collapsible]
-====
-[cols="1,3",options="header"]
-|===
-| Resource | Purpose
-
-| *OpenShift Lightspeed Operator*
-| Installed from the Software Catalog; it deploys and manages the Lightspeed service
-
-| *Secret* `rhoai-api-keys` in `openshift-lightspeed`
-| Stores the API token Lightspeed uses to call the model (key name is always `apitoken`)
-
-| *OLSConfig* `cluster`
-| Points Lightspeed at the model endpoint and sets the default provider and model. The Operator fills in everything else, such as the built-in MCP server, tool approval, the conversation database, and audit logging, with defaults.
-|===
-
-[source,yaml]
-----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: rhoai-api-keys
-  namespace: openshift-lightspeed
-type: Opaque
-stringData:
-  apitoken: <API token>
----
-apiVersion: ols.openshift.io/v1alpha1
-kind: OLSConfig
-metadata:
-  name: cluster
-spec:
-  llm:
-    providers:
-      - name: red_hat_openshift_ai
-        type: rhoai_vllm                 # OpenAI-compatible vLLM on OpenShift AI
-        url: https://<model-name>-kserve-workload-svc.<namespace>.svc.cluster.local:8000/v1   # in-cluster endpoint, must end with /v1
-        credentialsSecretRef:
-          name: rhoai-api-keys
-        models:
-          - name: <model-name>
-  ols:
-    additionalCAConfigMapRef:
-      name: service-ca-bundle            # trust the cluster's internal service certificates
-    defaultProvider: red_hat_openshift_ai
-    defaultModel: <model-name>
-----
-
-Because the model runs on the same cluster, Lightspeed calls its internal service URL. The `service-ca-bundle` ConfigMap lets Lightspeed trust that service's TLS certificate. A model on another cluster or outside the cluster, such as one behind the MaaS gateway, would use its external `/v1` URL instead.
-====
 
 == Capabilities at a Glance
 
@@ -304,6 +304,34 @@ Lightspeed itself also supports lighter customization. Administrators can add yo
 ====
 Answers are generated by AI. Always review commands and YAML before you apply them to a cluster.
 ====
+
+== Summary
+
+[cols="1,3",options="header"]
+|===
+| Topic | Key takeaway
+
+| *Installation*
+| An administrator installs the *OpenShift Lightspeed Operator* from the Software Catalog, then creates a Secret and an `OLSConfig` that point Lightspeed at a model.
+
+| *What it is*
+| An AI assistant built into the {ocp} console. Ask in plain language, and get answers grounded in the Red Hat documentation and your live cluster.
+
+| *Bring your own model*
+| Lightspeed has no LLM of its own. It works with any supported provider, including a model on {productname-short} through its OpenAI-compatible `/v1` API. Here, it calls a model served on the same cluster.
+
+| *Context*
+| Answers draw on chat history, attached resources or alerts, live cluster data, and the documentation. Be specific, and start a new chat for a new topic.
+
+| *Actions*
+| Reads and suggests by default. On this cluster, it can also change resources, but only with *your* permissions and only after you click *Approve*.
+
+| *Going further*
+| For memory, internal knowledge, or many tool sources, build your own harness from your model and MCP servers from the {productname-short} MCP catalog.
+
+| *Safety*
+| RBAC, human approval, blocked Secrets, tool-output checks, and audit logging. Always review what it generates before you apply it.
+|===
 
 == Learn More
 
