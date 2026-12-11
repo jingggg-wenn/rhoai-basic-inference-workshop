@@ -181,7 +181,13 @@ image::maas-setup/img-apikey-2.png[Create API key dialog with name, subscription
 +
 image::maas-setup/img-apikey-3.png[API key created dialog showing the generated key]
 
-IMPORTANT: Save this API key securely. You cannot retrieve it again after closing this dialog.
+[IMPORTANT]
+====
+*Save the premium API key now.* Paste it into a text editor such as Notepad (Windows) or TextEdit (macOS) and keep that file open for the rest of the workshop.
+
+* The key is shown *only once*. After you close this dialog, you cannot view it again and will need to create a new one.
+* You will need this key again in later modules, for example when you connect your model to Open WebUI in Module 7, so keep it somewhere you can copy from easily.
+====
 
 === Create a Basic API key
 
@@ -203,4 +209,4 @@ Repeat the same steps to create a second API key:
 
 image::maas-setup/img-apikey-4.png[Create API key dialog for basic subscription]
 
-Copy and save this key as well. You now have two API keys with different rate limits that you can use in Module 7 to connect to Open WebUI.
+Copy this key and save it in the same text file as your premium key. You now have two API keys with different rate limits that you can use in Module 7 to connect to Open WebUI.

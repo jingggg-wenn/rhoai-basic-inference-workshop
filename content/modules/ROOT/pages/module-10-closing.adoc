@@ -36,10 +36,6 @@ You have completed the hands-on portion of the Basic Inferencing workshop.
 | Learned how OpenShift Lightspeed uses your own model to answer questions in the console, how it uses chat context, when it can take actions, and how to go further with MCP servers and your own AI harness
 |===
 
-== Continue to Part 2
-
-If you are continuing with Part 2 of the Model-as-a-Service workshop, proceed to the https://jingggg-wenn.github.io/maas-gametime/modules/main/index.html[MaaS AI-Assisted Coding Development Game]. This hands-on session builds on the MaaS infrastructure configured in this workshop.
-
 == Additional Resources
 
 * https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/{rhoai-version}[{productname-long} {rhoai-version} Documentation]
