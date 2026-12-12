@@ -8,14 +8,14 @@
 == 단계 2.1: {productname-short} 로그인
 
 . 웹 브라우저를 엽니다 (Chrome 또는 Firefox 권장).
-. 강사가 제공한 *{productname-short} Dashboard URL*로 이동합니다.
+. 강사가 제공한 **{productname-short} Dashboard URL**로 이동합니다.
 . SSO 로그인 페이지로 리디렉션됩니다.
 +
 image::ocp-rhoai-portal/img-login.png[사용자명 및 비밀번호 필드가 표시된 SSO 로그인 페이지,600]
 . 배정받은 사용자명(예: `user1`)과 비밀번호를 입력합니다.
-. *Sign In*을 클릭합니다.
+. **Sign In**을 클릭합니다.
 
-이제 좌측 사이드바에 Projects, AI hub, Gen AI studio 등의 메뉴 항목이 표시되는 *OpenShift AI Dashboard*가 나타납니다.
+이제 좌측 사이드바에 Projects, AI hub, Gen AI studio 등의 메뉴 항목이 표시되는 **OpenShift AI Dashboard**가 나타납니다.
 
 image::ocp-rhoai-portal/img-rhoai-portal.png[OpenShift AI Dashboard]
 
@@ -26,16 +26,16 @@ image::ocp-rhoai-portal/img-rhoai-portal.png[OpenShift AI Dashboard]
 
 [TIP]
 ====
-*OpenShift AI Dashboard*와 *OpenShift Console* (이후 Web Terminal에서 필요) 간 전환하려면 우측 상단의 격자 아이콘(3x3 사각형)을 클릭한 후 대상 애플리케이션을 선택합니다.
+**OpenShift AI Dashboard**와 *OpenShift Console* (이후 Web Terminal에서 필요) 간 전환하려면 우측 상단의 격자 아이콘(3x3 사각형)을 클릭한 후 대상 애플리케이션을 선택합니다.
 
 image::ocp-rhoai-portal/img-access-ocp.png[OpenShift AI와 OpenShift Console 간 전환]
 ====
 
 == 단계 2.2: 프로젝트로 이동
 
-프로젝트는 이미 생성되어 있습니다. 프로젝트 이름은 사용자명과 동일한 명명 규칙을 따릅니다. 예를 들어 사용자명이 `user1`인 경우, 프로젝트 이름도 `user1`입니다.
+프로젝트는 이미 생성되어 있습니다. 프로젝트 이름은 사용자명과 동일한 명명 규칙을 따릅니다. 예를 들어 사용자명이 ``user1``인 경우, 프로젝트 이름도 ``user1``입니다.
 
-. 좌측 사이드바에서 *Projects*를 클릭합니다.
+. 좌측 사이드바에서 **Projects**를 클릭합니다.
 +
 image::ocp-rhoai-portal/img-project-list.png[사전 생성된 워크숍 프로젝트가 나열된 Projects 페이지]
 . 본인의 사용자명과 일치하는 프로젝트를 찾습니다.
